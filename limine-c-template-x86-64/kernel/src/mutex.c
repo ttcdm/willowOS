@@ -82,7 +82,7 @@ int futex_enqueue(int* pointer, thread_context* thread) {//HERE use hash table i
         queue->threads = (thread_context**) kmalloc_byte_interruptable(queue->max_size * sizeof(uint64_t*));
 
         for (int i = 0; i < global_futex_array_size; i++) {
-            if (((futex_queue_t*) global_futex_array[i] == NULL) {
+            if ((futex_queue_t*) global_futex_array[i] == NULL) {
                 global_futex_array[i] = queue;
                 break;
             }
