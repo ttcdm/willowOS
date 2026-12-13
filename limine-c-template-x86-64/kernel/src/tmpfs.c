@@ -313,7 +313,7 @@ void tmpfs_list_files(tmpfs_directory_t* dir) {//remember that it's files and no
     }
     kprintf("---\n");
 }
-void tmpfs_write_to_file(tmpfs_file_t* file, void* data, uint64_t size, uint64_t offset) {//these should probably support fopen fseek ftell and such
+size_t tmpfs_write_to_file(tmpfs_file_t* file, void* data, uint64_t size, uint64_t offset) {//these should probably support fopen fseek ftell and such
     //remember to add support for different modes
     if (offset + size > file->size) {
         void* new_file = kmalloc_byte(offset+size);
@@ -330,7 +330,7 @@ void tmpfs_write_to_file(tmpfs_file_t* file, void* data, uint64_t size, uint64_t
     acquire_mutex(file->header.mutex);
     memcpy((void*) ((uint64_t) file->data+offset), data, size);
     release_mutex(file->header.mutex);
-
+    return size;//HERE we're just going to assume that memcpy worked. we should probably memcmp the stuff we copied over but oh well
 }
 
 size_t tmpfs_read_from_file(tmpfs_file_t* file, void* data, uint64_t size, uint64_t offset) {//MUST INITIALIZE BUFFER TO FILL
@@ -447,8 +447,8 @@ void vnode_tmpfs_delete_directory_no_orphan(vnode_t* vnode, char* name) {
     tmpfs_delete_directory_no_orphan((tmpfs_directory_t*) vnode->vnode_data, name);
 }
 
-void vnode_tmpfs_write_to_file(vnode_t* vnode, void* data, uint64_t size, uint64_t offset) {
-    tmpfs_write_to_file((tmpfs_file_t*) vnode->vnode_data, data, size, offset);
+size_t vnode_tmpfs_write_to_file(vnode_t* vnode, void* data, uint64_t size, uint64_t offset) {
+    return tmpfs_write_to_file((tmpfs_file_t*) vnode->vnode_data, data, size, offset);
 }
 
 size_t vnode_tmpfs_read_from_file(vnode_t* vnode, void* data, uint64_t size, uint64_t offset) {

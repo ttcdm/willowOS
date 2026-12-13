@@ -24,6 +24,11 @@ extern syscall16
 extern syscall17
 extern syscall18
 extern syscall19
+extern syscall20
+extern syscall21
+extern syscall22
+extern syscall23
+
 
 ;ALWAYS REMEMBER TO ADD TO THIS LIST
 section .data
@@ -48,6 +53,10 @@ syscall_array:
     dq syscall17
     dq syscall18
     dq syscall19
+    dq syscall20
+    dq syscall21
+    dq syscall22
+    dq syscall23
 
 ; .length: dq ($ - syscall_array) / 8;number of elements in the syscall array
 

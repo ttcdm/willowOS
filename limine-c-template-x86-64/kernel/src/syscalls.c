@@ -361,23 +361,42 @@ int syscall18(uint64_t num, void* pointer) {//sys_tcb_set
 }
 
 int syscall19(uint64_t num, char* path, int flags, int mode, int* fd) {//open
-    *fd = vfs_fdopen(path, flags, mode);//i should probably return an errno instead of the fd
-    return 0;
+    int ret = fd_open(path, flags, mode);//i should probably return an errno instead of the fd
+    if (ret == -1) {return EINVAL;}//fd_open should probably return its errno via a reference in its arg but since we don't we use -1 to indicate the error since it returns the int fd as well
+    else {*fd = ret; return 0;}
 }
 int syscall20(uint64_t num, int fd, void *buf, size_t count, size_t *bytes_read) {//read
+    vfs_file_t* file = vfs_int_fd_to_vfs_file(fd);
+    *bytes_read = fd_pread(fd, buf, count, file->position);//we implicitly cast from size_t to int. hopefully there's no issue with this
     return 0;
 }
 
 int syscall21(uint64_t num, int fd, const void *buf, size_t count, size_t *bytes_written) {//write
+    vfs_file_t* file = vfs_int_fd_to_vfs_file(fd);
+    *bytes_written = fd_pwrite(fd, buf, count, file->position);
     return 0;
 }
 
 int syscall22(uint64_t num, int fd, int64_t offset, int whence, int64_t *new_offset) {//seek
+    vfs_file_t* file = vfs_int_fd_to_vfs_file(fd);
+    switch (whence) {
+        case SEEK_SET:
+            file->position = offset;
+            break;
+        case SEEK_CUR:
+            file->position += offset;
+            break;
+        case SEEK_END:
+            return ENOSYS;
+        default:
+            return EINVAL;
+    }
+    *new_offset = file->position;
     return 0;
 }
 
 int syscall23(uint64_t num, int fd) {
-    vfs_fdclose(fd);
+    fd_close(fd);
     return 0;
 }
 
@@ -609,12 +628,14 @@ int sys_vm_unmap(void *pointer, size_t size) {//8
     int ret;
     uint64_t num = 8;
     asm volatile("syscall" : "=a"(ret): "D"(num), "S"(pointer), "d"(size): "memory");
+    return ret;
 }
 
 //HERE remember to fill these in
 //also we define time_t as int64_t inside willowOS but here idk if we should
 int sys_clock_get(int clock, time_t *secs, long *nanos) {
     int ret;
+    return ENOSYS;
     //HERE add num as well
 }
 
@@ -646,25 +667,35 @@ int sys_open(const char *pathname, int flags, int mode, int *fd) {
 
 //replaced ssize_t with size_t
 int sys_read(int fd, void *buf, size_t count, size_t *bytes_read) {
-    vfs_file_t* file = vfs_int_fd_to_vfs_file(fd);
-    // if (file->type == TMPFS) {
-    //     // tmpfs_read_from_file(file, buf, count, bytes_read);
-    // }
-    return 0;
+    int ret;
+    uint64_t num = 20;
+    register uint64_t r8 asm("r8") = (uint64_t) bytes_read;
+    asm volatile("syscall" : "=a"(ret): "D"(num), "S"(fd), "d"(buf), "c"(count), "r"(r8) : "memory");//i think this is right
 }
 
 int sys_write(int fd, const void *buf, size_t count, size_t *bytes_written) {
-    syscall_log((char*) buf);
-    return 0;
+    int ret;
+    uint64_t num = 21;
+    // syscall_log((char*) buf);
+    register uint64_t r8 asm("r8") = (uint64_t) bytes_written;
+    asm volatile("syscall" : "=a"(ret): "D"(num), "S"(fd), "d"(buf), "c"(count), "r"(r8) : "memory");//i think this is right
+    return ret;
 }
 
 //replaced off_t with int64_t
 int sys_seek(int fd, int64_t offset, int whence, int64_t *new_offset) {
-    return 0;
+    int ret;
+    uint64_t num = 22;
+    register uint64_t r8 asm("r8") = (uint64_t) new_offset;
+    asm volatile("syscall" : "=a"(ret): "D"(num), "S"(fd), "d"(offset), "c"(whence), "r"(r8) : "memory");//i think this is right
+    return ret;
 }
 
 int sys_close(int fd) {
-    return 0;
+    int ret;
+    uint64_t num = 23;
+    asm volatile("syscall" : "=a"(ret): "D"(num), "S"(fd) : "memory");
+    return ret;
 }
 
 void sys_libc_log(const char *message) {

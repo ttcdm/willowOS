@@ -65,7 +65,7 @@ struct vnode {
 
 struct vnode_ops {//HERE remember to always match the return types to prevent errors
     size_t (*vnode_rd)();//not sure if i'm supposed to populate the args
-    void (*vnode_wr)();
+    size_t (*vnode_wr)();
     // size_t (*vnode_fd_rd)();
     // void (*vnode_fd_wr)();
     int (*vnode_ioctl)();
@@ -141,8 +141,8 @@ struct vfs_file_ops {
 
     size_t (*pread)(vfs_file_t* file, void* buf, uint64_t size, uint64_t offset);
     size_t (*fd_pread)(int fd, void* buf, uint64_t size, uint64_t offset);
-    void (*pwrite)(vfs_file_t* file, void* data, uint64_t size, uint64_t offset);
-    void (*fd_pwrite)(int fd, void* data, uint64_t size, uint64_t offset);
+    size_t (*pwrite)(vfs_file_t* file, void* data, uint64_t size, uint64_t offset);
+    size_t (*fd_pwrite)(int fd, void* data, uint64_t size, uint64_t offset);
     int (*fd_open)(char* path, int flags, int mode);
     int (*fd_close)(int fd);
 
@@ -152,8 +152,8 @@ struct vfs_file_ops {
 size_t pread(vfs_file_t* file, void* buf, uint64_t size, uint64_t offset);
 size_t fd_pread(int fd, void* buf, uint64_t size, uint64_t offset);
 
-void pwrite(vfs_file_t* file, void* data, uint64_t size, uint64_t offset);
-void fd_pwrite(int fd, void* data, uint64_t size, uint64_t offset);
+size_t pwrite(vfs_file_t* file, void* data, uint64_t size, uint64_t offset);
+size_t fd_pwrite(int fd, void* data, uint64_t size, uint64_t offset);
 
 int fd_open(char* path, int flags, int mode);
 int fd_close(int fd);

@@ -17,26 +17,46 @@ void* tarball_ptr;
 
 void initial_thread() {
     void* testt_ptr;
-    int b_size = tar_lookup_bin(tarball_ptr, "test", (char**) &testt_ptr);
+    int b_size = tar_lookup_bin(tarball_ptr, "hi.txt", (char**) &testt_ptr);
     
+    kprintf("\n\ntar\n\n");
     
-    kprintf("b_size: %d\n", b_size);
+    // kprintf("b_size: %d\n", b_size);
     // void* aptr = kmalloc_byte(b_size);
     // memset(aptr, 0, b_size);
     // kfree(aptr);
     // tmpfs_root->vnode_ops->vnode_create(tmpfs_root, "testt", b_size);
     // vnode_t* testt_file = tmpfs_root->vnode_ops->vnode_lookup(tmpfs_root, "testt");
-    // int testt_fd = fd_open("testt", 0, 0);
-    // fd_pwrite(testt_fd, testt_ptr, b_size, 0);
-    // void* buf = kmalloc_byte(b_size);
-    // fd_pread(testt_fd, buf, b_size, 0);
+    {
+        int testt_fd = fd_open("testt", 0, 0);
+        fd_pwrite(testt_fd, testt_ptr, b_size, 0);
+        void* buf = kmalloc_byte(b_size);
+        fd_pread(testt_fd, buf, b_size, 0);
+        kprintf("\n%d\n", testt_fd);
+        // fd_close(testt_fd);
 
 
-    // for (int i = 0; i < b_size; i++) {
-    //     kprintf("%c", ((char*) buf)[i]);
-    // }
+        for (int i = 0; i < b_size; i++) {
+            kprintf("%c", ((char*) buf)[i]);
+        }
+    }
 
-    hot_exec_elf(480, testt_ptr);
+    {
+        int testt_fd = fd_open("testt", 0, 0);
+        testt_ptr = (char[]){'0', '0', '0'};
+        fd_pwrite(testt_fd, testt_ptr, 3, 0);
+        void* buf = kmalloc_byte(b_size);
+        fd_pread(testt_fd, buf, b_size, 0);
+
+
+        for (int i = 0; i < b_size; i++) {
+            kprintf("%c", ((char*) buf)[i]);
+        }
+                kprintf("\n%d\n", testt_fd);
+
+    }
+
+    // hot_exec_elf(480, testt_ptr);
     // hot_exec_elf(480, (void*) vfs_int_fd_to_vfs_file(testt_fd)->vnode->vnode_data);
     while (1) reschedule();
 
@@ -300,20 +320,22 @@ void init_vfs(volatile struct limine_module_request* module_request) {
 
 
 size_t pread(vfs_file_t* file, void* buf, uint64_t size, uint64_t offset) {
+    file->position += offset + size;
     return file->vnode->vnode_ops->vnode_rd(file->vnode, buf, size, offset);
 }
 
 size_t fd_pread(int fd, void* buf, uint64_t size, uint64_t offset) {
     vfs_file_t* file = vfs_int_fd_to_vfs_file(fd);
-    return file->vnode->vnode_ops->vnode_rd(file->vnode, buf, size, offset);
+    return pread(file, buf, size, offset);
 }
 
-void pwrite(vfs_file_t* file, void* data, uint64_t size, uint64_t offset) {
-    file->vnode->vnode_ops->vnode_wr(file->vnode, data, size, offset);
+size_t pwrite(vfs_file_t* file, void* data, uint64_t size, uint64_t offset) {
+    file->position += offset + size;
+    return file->vnode->vnode_ops->vnode_wr(file->vnode, data, size, offset);
 }
-void fd_pwrite(int fd, void* data, uint64_t size, uint64_t offset) {
+size_t fd_pwrite(int fd, void* data, uint64_t size, uint64_t offset) {
     vfs_file_t* file = vfs_int_fd_to_vfs_file(fd);
-    file->vnode->vnode_ops->vnode_wr(file->vnode, data, size, offset);
+    return pwrite(file, data, size, offset);
 }
 
 int fd_open(char* path, int flags, int mode) {

@@ -143,7 +143,13 @@ int sys_isatty(int fd);
 
 //temp linux abi stuff for mlibc
 
-#define __MLIBC_LINUX_OPTION 1//HERE
+// #define __MLIBC_LINUX_OPTION 1//HEE i don't think i need to set this since ansi is always on by default
+
+#define SEEK_SET 0
+#define SEEK_CUR 1
+#define SEEK_END 2
+#define SEEK_DATA 3
+#define SEEK_HOLE 4
 
 #define PROT_NONE  0x00
 #define PROT_READ  0x01
