@@ -58,14 +58,16 @@ uint64_t global_futex_array_size;
 
 
 
+
 int futex_enqueue(int* pointer, thread_context* thread) {//HERE use hash table instead
     bool irq;
     irq_disable_save(&irq);
     futex_queue_t* queue = NULL;
-    for (int i = 0; i < sizeof(global_futex_array) / sizeof(futex_queue_t*); i++) {
+    for (int i = 0; i < global_futex_array_size; i++) {
         if (((futex_queue_t*) global_futex_array[i])->pointer == pointer) {
-            if (i = global_futex_array_size - 1) {
+            if (i == global_futex_array_size - 1) {
                 global_futex_array = (futex_queue_t**) krealloc_byte((uint64_t*) global_futex_array, global_futex_array_size + 128);//i think this should work. hopefully realloc doesn't break anything
+                global_futex_array_size += 128/sizeof(futex_queue_t*);
             }
             queue = (futex_queue_t*) global_futex_array[i];
             break;
@@ -78,7 +80,18 @@ int futex_enqueue(int* pointer, thread_context* thread) {//HERE use hash table i
         queue->size = 0;
         queue->max_size = 64;
         queue->threads = (thread_context**) kmalloc_byte_interruptable(queue->max_size * sizeof(uint64_t*));
-        global_futex_array[0] = (futex_queue_t*) queue;
+
+        for (int i = 0; i < global_futex_array_size; i++) {
+            if (((futex_queue_t*) global_futex_array[i] == NULL) {
+                global_futex_array[i] = queue;
+                break;
+            }
+        }
+        if (global_futex_array[global_futex_array_size - 1] != NULL) {
+            global_futex_array = (futex_queue_t**) krealloc_byte((uint64_t*) global_futex_array, global_futex_array_size + 128);//i think this should work. hopefully realloc doesn't break anything
+            global_futex_array[global_futex_array_size] = queue;
+            global_futex_array_size += 128/sizeof(futex_queue_t*);
+        }
     }
 
     if (queue->size == queue->max_size) {

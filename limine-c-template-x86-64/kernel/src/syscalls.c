@@ -284,7 +284,7 @@ int syscall12(uint64_t num, int* pointer) {//futex wake
     bool irq;
     irq_disable_save(&irq);
 
-    for (int i = 0; i < sizeof(global_futex_array) / sizeof(futex_queue_t*); i++) {
+    for (int i = 0; i < global_futex_array_size; i++) {
         if (((futex_queue_t*) global_futex_array[i])->pointer == pointer) {
             futex_queue_t* queue = global_futex_array[i];
             for (int j = 0; j < queue->size; j++) {//i hope there isn't an off by one error here
