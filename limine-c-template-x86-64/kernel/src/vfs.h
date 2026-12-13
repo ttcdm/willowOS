@@ -64,8 +64,8 @@ struct vnode {
 };
 
 struct vnode_ops {//HERE remember to always match the return types to prevent errors
-    size_t (*vnode_rd)();//not sure if i'm supposed to populate the args
-    size_t (*vnode_wr)();
+    int64_t (*vnode_rd)();//not sure if i'm supposed to populate the args
+    int64_t (*vnode_wr)();
     // size_t (*vnode_fd_rd)();
     // void (*vnode_fd_wr)();
     int (*vnode_ioctl)();
@@ -102,7 +102,7 @@ struct vfs_fd {
     void* data;
     uint64_t size;
     uint64_t position;
-    int mode;//0 for read, 1 for write from beginning, 2 for append
+    uint32_t mode;//0 for read, 1 for write from beginning, 2 for append. we changed from int to uint32_t
     void* file;//pointer to actual file descriptor thing
 };
 
@@ -112,7 +112,7 @@ struct vfs_file {
     mutex_t mutex;//not sure if this should be on the stack or on the heap
     vfs_file_ops_t* file_ops;
     int flags;//HERE linux kernel source uses unsigned int for flags. not sure why. we're gonna use int for now tho
-    int mode;//HERE i couldn't figure out what fmode_t was defined as so we're gonna assume that it's int for now
+    uint32_t mode;
     uint64_t position;
     char* abs_path;
     
@@ -139,23 +139,23 @@ struct vfs_file_ops {
     // void (*vnode_rmdir)();
     // void (*vnode_rmdir_no_orphan)();
 
-    size_t (*pread)(vfs_file_t* file, void* buf, uint64_t size, uint64_t offset);
-    size_t (*fd_pread)(int fd, void* buf, uint64_t size, uint64_t offset);
-    size_t (*pwrite)(vfs_file_t* file, void* data, uint64_t size, uint64_t offset);
-    size_t (*fd_pwrite)(int fd, void* data, uint64_t size, uint64_t offset);
-    int (*fd_open)(char* path, int flags, int mode);
+    int64_t (*pread)(vfs_file_t* file, void* buf, uint64_t size, uint64_t offset);
+    int64_t (*fd_pread)(int fd, void* buf, uint64_t size, uint64_t offset);
+    int64_t (*pwrite)(vfs_file_t* file, void* data, uint64_t size, uint64_t offset);
+    int64_t (*fd_pwrite)(int fd, void* data, uint64_t size, uint64_t offset);
+    int (*fd_open)(char* path, int flags, uint32_t mode);
     int (*fd_close)(int fd);
 
 };
 
 
-size_t pread(vfs_file_t* file, void* buf, uint64_t size, uint64_t offset);
-size_t fd_pread(int fd, void* buf, uint64_t size, uint64_t offset);
+int64_t pread(vfs_file_t* file, void* buf, uint64_t size, uint64_t offset);
+int64_t fd_pread(int fd, void* buf, uint64_t size, uint64_t offset);
 
-size_t pwrite(vfs_file_t* file, void* data, uint64_t size, uint64_t offset);
-size_t fd_pwrite(int fd, void* data, uint64_t size, uint64_t offset);
+int64_t pwrite(vfs_file_t* file, void* data, uint64_t size, uint64_t offset);
+int64_t fd_pwrite(int fd, void* data, uint64_t size, uint64_t offset);
 
-int fd_open(char* path, int flags, int mode);
+int fd_open(char* path, int flags, uint32_t mode);
 int fd_close(int fd);
 
 
@@ -171,7 +171,7 @@ vnode_t* vfs_resolve_path(vnode_t* root_dir, char* path);
 vfs_file_t* vfs_int_fd_to_vfs_file(int fd);
 
 //always remember to use pointers for args where necessary
-int vfs_fdopen(char* path, int flags, int mode);
+int vfs_fdopen(char* path, int flags, uint32_t mode);
 int vfs_fdclose(int fd);
 int vfs_close(vfs_fd_t* fd);
 

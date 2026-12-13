@@ -320,28 +320,28 @@ void init_vfs(volatile struct limine_module_request* module_request) {
 
 
 //returns the number of chars read/written
-size_t pread(vfs_file_t* file, void* buf, uint64_t size, uint64_t offset) {
-    size_t ret = file->vnode->vnode_ops->vnode_rd(file->vnode, buf, size, offset);
+int64_t pread(vfs_file_t* file, void* buf, uint64_t size, uint64_t offset) {
+    int64_t ret = file->vnode->vnode_ops->vnode_rd(file->vnode, buf, size, offset);
     file->position += ret;
     return ret;
 }
 
-size_t fd_pread(int fd, void* buf, uint64_t size, uint64_t offset) {
+int64_t fd_pread(int fd, void* buf, uint64_t size, uint64_t offset) {
     vfs_file_t* file = vfs_int_fd_to_vfs_file(fd);
     return pread(file, buf, size, offset);
 }
 
-size_t pwrite(vfs_file_t* file, void* data, uint64_t size, uint64_t offset) {
-    size_t ret = file->vnode->vnode_ops->vnode_wr(file->vnode, data, size, offset);
+int64_t pwrite(vfs_file_t* file, void* data, uint64_t size, uint64_t offset) {
+    int64_t ret = file->vnode->vnode_ops->vnode_wr(file->vnode, data, size, offset);
     file->position += ret;
     return ret;
 }
-size_t fd_pwrite(int fd, void* data, uint64_t size, uint64_t offset) {
+int64_t fd_pwrite(int fd, void* data, uint64_t size, uint64_t offset) {
     vfs_file_t* file = vfs_int_fd_to_vfs_file(fd);
     return pwrite(file, data, size, offset);
 }
 
-int fd_open(char* path, int flags, int mode) {
+int fd_open(char* path, int flags, uint32_t mode) {
     return vfs_fdopen(path, flags, mode);
 }
 int fd_close(int fd) {
@@ -354,7 +354,7 @@ int fd_close(int fd) {
 
 
 //make this non tmpfs specific
-int vfs_fdopen(char* path, int flags, int mode) {
+int vfs_fdopen(char* path, int flags, uint32_t mode) {
     if (!scheduling_started) {
         kprintf("vfs_fd_open(): scheduling not started\n");
         return -1;

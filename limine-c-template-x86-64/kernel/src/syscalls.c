@@ -360,24 +360,25 @@ int syscall18(uint64_t num, void* pointer) {//sys_tcb_set
     return 0;
 }
 
-int syscall19(uint64_t num, char* path, int flags, int mode, int* fd) {//open
+//we only use mode_t and other posix types at the userspace sysdep layer. we replace them with their respective standard types here
+int syscall19(uint64_t num, char* path, int flags, uint32_t mode, int* fd) {//open
     int ret = fd_open(path, flags, mode);//i should probably return an errno instead of the fd
     if (ret == -1) {return EINVAL;}//fd_open should probably return its errno via a reference in its arg but since we don't we use -1 to indicate the error since it returns the int fd as well
     else {*fd = ret; return 0;}
 }
-int syscall20(uint64_t num, int fd, void *buf, size_t count, size_t *bytes_read) {//read
+int syscall20(uint64_t num, int fd, void *buf, size_t count, int64_t *bytes_read) {//read
     vfs_file_t* file = vfs_int_fd_to_vfs_file(fd);
     *bytes_read = fd_pread(fd, buf, count, file->position);//we implicitly cast from size_t to int. hopefully there's no issue with this
     return 0;
 }
 
-int syscall21(uint64_t num, int fd, const void *buf, size_t count, size_t *bytes_written) {//write
+int syscall21(uint64_t num, int fd, const void *buf, size_t count, int64_t *bytes_written) {//write
     vfs_file_t* file = vfs_int_fd_to_vfs_file(fd);
     *bytes_written = fd_pwrite(fd, buf, count, file->position);
     return 0;
 }
 
-int syscall22(uint64_t num, int fd, int64_t offset, int whence, int64_t *new_offset) {//seek
+int syscall22(uint64_t num, int fd, int64_t offset, int whence, off_t *new_offset) {//seek
     vfs_file_t* file = vfs_int_fd_to_vfs_file(fd);
     switch (whence) {
         case SEEK_SET:
@@ -650,9 +651,8 @@ int sys_tcb_set(void *pointer) {//18
 }
 
 
-//HERE hopefully replacing these types won't cause any misalignments and/or other errors with mlibc
-//replaced mode_t with int
-int sys_open(const char *pathname, int flags, int mode, int *fd) {
+
+int sys_open(const char *pathname, int flags, mode_t mode, int *fd) {
     int ret;
     uint64_t num = 19;
     syscall_log("sys_open called\n");
@@ -667,15 +667,15 @@ int sys_open(const char *pathname, int flags, int mode, int *fd) {
     return ret;
 }
 
-//replaced ssize_t with size_t
-int sys_read(int fd, void *buf, size_t count, size_t *bytes_read) {
+int sys_read(int fd, void *buf, size_t count, ssize_t *bytes_read) {
     int ret;
     uint64_t num = 20;
     register uint64_t r8 asm("r8") = (uint64_t) bytes_read;
     asm volatile("syscall" : "=a"(ret): "D"(num), "S"(fd), "d"(buf), "c"(count), "r"(r8) : "memory");//i think this is right
+    return ret;
 }
 
-int sys_write(int fd, const void *buf, size_t count, size_t *bytes_written) {
+int sys_write(int fd, const void *buf, size_t count, ssize_t *bytes_written) {
     int ret;
     uint64_t num = 21;
     // syscall_log((char*) buf);
@@ -684,8 +684,7 @@ int sys_write(int fd, const void *buf, size_t count, size_t *bytes_written) {
     return ret;
 }
 
-//replaced off_t with int64_t
-int sys_seek(int fd, int64_t offset, int whence, int64_t *new_offset) {
+int sys_seek(int fd, off_t offset, int whence, off_t *new_offset) {
     int ret;
     uint64_t num = 22;
     register uint64_t r8 asm("r8") = (uint64_t) new_offset;

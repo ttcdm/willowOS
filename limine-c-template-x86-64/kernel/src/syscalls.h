@@ -78,9 +78,9 @@ int syscall15(uint64_t num, struct fmt_args* args_struct);
 int syscall16(uint64_t num, thread_context** thread);//get_current_thread_syscall
 int syscall17(uint64_t num, char* str, size_t len);//kprintf() wrapper
 int syscall18(uint64_t num, void* pointer);//sys_tcb_set
-int syscall19(uint64_t num, char* path, int flags, int mode, int* fd);//sys_open
-int syscall20(uint64_t num, int fd, void *buf, size_t count, size_t *bytes_read);//sys_read
-int syscall21(uint64_t num, int fd, const void *buf, size_t count, size_t *bytes_written);//sys_write
+int syscall19(uint64_t num, char* path, int flags, uint32_t mode, int* fd);//sys_open
+int syscall20(uint64_t num, int fd, void *buf, size_t count, int64_t *bytes_read);//sys_read
+int syscall21(uint64_t num, int fd, const void *buf, size_t count, int64_t *bytes_written);//sys_write
 int syscall22(uint64_t num, int fd, int64_t offset, int whence, int64_t *new_offset);//sys_seek
 int syscall23(uint64_t num, int fd);//close
 
@@ -118,16 +118,16 @@ int sys_clock_get(int clock, time_t *secs, long *nanos);
 int sys_tcb_set(void *pointer);
 
 
-//HERE hopefully replacing these types won't cause any misalignments and/or other errors with mlibc
-//replaced mode_t with int
-int sys_open(const char *pathname, int flags, int mode, int *fd);
-//replaced ssize_t with size_t
-int sys_read(int fd, void *buf, size_t count, size_t *bytes_read);
+//HERE we inline the typedef definitions
+typedef uint32_t mode_t;
+int sys_open(const char *pathname, int flags, mode_t mode, int *fd);
+typedef int64_t ssize_t;
+int sys_read(int fd, void *buf, size_t count, ssize_t *bytes_read);
 
-int sys_write(int fd, const void *buf, size_t count, size_t *bytes_written);
+int sys_write(int fd, const void *buf, size_t count, ssize_t *bytes_written);
 
-//replaced off_t with int64_t
-int sys_seek(int fd, int64_t offset, int whence, int64_t *new_offset);
+typedef int64_t off_t;
+int sys_seek(int fd, off_t offset, int whence, off_t *new_offset);
 
 int sys_close(int fd);
 
