@@ -315,19 +315,16 @@ void tmpfs_list_files(tmpfs_directory_t* dir) {//remember that it's files and no
 }
 size_t tmpfs_write_to_file(tmpfs_file_t* file, void* data, uint64_t size, uint64_t offset) {//these should probably support fopen fseek ftell and such
     //remember to add support for different modes
+    acquire_mutex(file->header.mutex);
     if (offset + size > file->size) {
         void* new_file = kmalloc_byte(offset+size);
         if (file->data) {
-            acquire_mutex(file->header.mutex);
             memcpy(new_file, file->data, file->size);
             kfree(file->data);
         }
         file->data = new_file;
         file->size = offset+size;
-        release_mutex(file->header.mutex);
     }
-
-    acquire_mutex(file->header.mutex);
     memcpy((void*) ((uint64_t) file->data+offset), data, size);
     release_mutex(file->header.mutex);
     return size;//HERE we're just going to assume that memcpy worked. we should probably memcmp the stuff we copied over but oh well
@@ -335,14 +332,15 @@ size_t tmpfs_write_to_file(tmpfs_file_t* file, void* data, uint64_t size, uint64
 
 size_t tmpfs_read_from_file(tmpfs_file_t* file, void* data, uint64_t size, uint64_t offset) {//MUST INITIALIZE BUFFER TO FILL
     //remember to add protection against reading past the end of the file if there isn't already
+    acquire_mutex(file->header.mutex);
     if (offset >= file->size) {
-        return 1;
+        release_mutex(file->header.mutex);
+        return 0;
     }
     size_t count = file->size - offset;
     if (count > size) {
         count = size;
     }
-    acquire_mutex(file->header.mutex);
     memcpy(data, (void*) ((uint64_t)(file->data)+offset), count);
     release_mutex(file->header.mutex);
     return count;

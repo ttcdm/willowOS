@@ -387,6 +387,7 @@ int syscall22(uint64_t num, int fd, int64_t offset, int whence, int64_t *new_off
             file->position += offset;
             break;
         case SEEK_END:
+            kprintf("\n\nseek end seek\n\n");
             return ENOSYS;
         default:
             return EINVAL;
@@ -636,6 +637,7 @@ int sys_vm_unmap(void *pointer, size_t size) {//8
 int sys_clock_get(int clock, time_t *secs, long *nanos) {
     int ret;
     return ENOSYS;
+    // return 0;
     //HERE add num as well
 }
 

@@ -16,47 +16,48 @@ vnode_t* tmpfs_root;
 void* tarball_ptr;
 
 void initial_thread() {
-    void* testt_ptr;
-    int b_size = tar_lookup_bin(tarball_ptr, "hi.txt", (char**) &testt_ptr);
+
     
-    kprintf("\n\ntar\n\n");
-    
-    // kprintf("b_size: %d\n", b_size);
-    // void* aptr = kmalloc_byte(b_size);
-    // memset(aptr, 0, b_size);
-    // kfree(aptr);
-    // tmpfs_root->vnode_ops->vnode_create(tmpfs_root, "testt", b_size);
-    // vnode_t* testt_file = tmpfs_root->vnode_ops->vnode_lookup(tmpfs_root, "testt");
+
     {
-        int testt_fd = fd_open("testt", 0, 0);
+        void* testt_ptr;
+        int b_size = tar_lookup_bin(tarball_ptr, "hi.txt", (char**) &testt_ptr);
+        
+        kprintf("\n\ntar\n\n");
+
+        tmpfs_root->vnode_ops->vnode_create(tmpfs_root, "text", b_size);
+        vnode_t* testt_file = tmpfs_root->vnode_ops->vnode_lookup(tmpfs_root, "text");
+        int testt_fd = fd_open("text", 0, 0);
         fd_pwrite(testt_fd, testt_ptr, b_size, 0);
         void* buf = kmalloc_byte(b_size);
         fd_pread(testt_fd, buf, b_size, 0);
         kprintf("\n%d\n", testt_fd);
-        // fd_close(testt_fd);
+        fd_close(testt_fd);
 
 
-        for (int i = 0; i < b_size; i++) {
-            kprintf("%c", ((char*) buf)[i]);
-        }
+        // for (int i = 0; i < b_size; i++) {
+        //     kprintf("%c", ((char*) buf)[i]);
+        // }
     }
 
     {
-        int testt_fd = fd_open("testt", 0, 0);
-        testt_ptr = (char[]){'0', '0', '0'};
-        fd_pwrite(testt_fd, testt_ptr, 3, 0);
+        void* testt_ptr;
+        int b_size = tar_lookup_bin(tarball_ptr, "test", (char**) &testt_ptr);
+        
+        kprintf("\n\ntar\n\n");
+
+        tmpfs_root->vnode_ops->vnode_create(tmpfs_root, "exec", b_size);
+        vnode_t* testt_file = tmpfs_root->vnode_ops->vnode_lookup(tmpfs_root, "exec");
+        int testt_fd = fd_open("exec", 0, 0);
+        fd_pwrite(testt_fd, testt_ptr, b_size, 0);
         void* buf = kmalloc_byte(b_size);
         fd_pread(testt_fd, buf, b_size, 0);
+        kprintf("\n%d\n", testt_fd);
 
-
-        for (int i = 0; i < b_size; i++) {
-            kprintf("%c", ((char*) buf)[i]);
-        }
-                kprintf("\n%d\n", testt_fd);
-
+        hot_exec_elf(480, testt_ptr);
     }
 
-    // hot_exec_elf(480, testt_ptr);
+
     // hot_exec_elf(480, (void*) vfs_int_fd_to_vfs_file(testt_fd)->vnode->vnode_data);
     while (1) reschedule();
 
@@ -318,10 +319,11 @@ void init_vfs(volatile struct limine_module_request* module_request) {
 
 
 
-
+//returns the number of chars read/written
 size_t pread(vfs_file_t* file, void* buf, uint64_t size, uint64_t offset) {
-    file->position += offset + size;
-    return file->vnode->vnode_ops->vnode_rd(file->vnode, buf, size, offset);
+    size_t ret = file->vnode->vnode_ops->vnode_rd(file->vnode, buf, size, offset);
+    file->position += ret;
+    return ret;
 }
 
 size_t fd_pread(int fd, void* buf, uint64_t size, uint64_t offset) {
@@ -330,8 +332,9 @@ size_t fd_pread(int fd, void* buf, uint64_t size, uint64_t offset) {
 }
 
 size_t pwrite(vfs_file_t* file, void* data, uint64_t size, uint64_t offset) {
-    file->position += offset + size;
-    return file->vnode->vnode_ops->vnode_wr(file->vnode, data, size, offset);
+    size_t ret = file->vnode->vnode_ops->vnode_wr(file->vnode, data, size, offset);
+    file->position += ret;
+    return ret;
 }
 size_t fd_pwrite(int fd, void* data, uint64_t size, uint64_t offset) {
     vfs_file_t* file = vfs_int_fd_to_vfs_file(fd);
@@ -363,10 +366,13 @@ int vfs_fdopen(char* path, int flags, int mode) {
     }
     else {
         path = strdup(path);
-        strcat(path, get_current_thread()->current_dir);
+        char* prefix = strdup(get_current_thread()->current_dir);
+        // strcat(prefix, path);
+        strcat(path, get_current_thread()->current_dir);//HERE figure out if and what will break if we use the other strcat line above
         kprintf("path: %s\n", path);
         v = vfs_resolve_path(tmpfs_root, path);
         kfree((uint64_t*) path);
+        kfree((uint64_t*) prefix);
         path = NULL;
     }
     assert(v != NULL);
@@ -458,8 +464,7 @@ int vfs_fdclose(int fd) {
         if (file->file_ops != NULL) kfree((uint64_t*) file->file_ops);
         kfree((uint64_t*) file);
     }
-
-
+    return 0;//we should probably have a way of actually knowing whether or not it failed
 }
 
 int vfs_close(vfs_fd_t* fd) {
