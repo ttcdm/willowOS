@@ -157,6 +157,7 @@ syscall_handler:
     push r15
 
 
+    mov rcx, r10;this is because C's 4th arg is rcx but system v abi's 4th arg is r10. we're calling a C function from here so we take the value in r10 and move it into rcx
 
 
     ;i used nyaux's syscall handler as inspiration

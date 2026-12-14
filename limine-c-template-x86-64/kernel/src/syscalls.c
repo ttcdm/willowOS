@@ -149,8 +149,10 @@ void init_syscalls() {
 /*help from jw
 int syscall0(int id) {int ret; asm volatile("syscall" : "=a"(ret): "D"(id) : "memory"); return ret;}
 int syscall1(int id, int arg1) {int ret; asm volatile("syscall" : "=a"(ret): "D"(id), "S"(arg1) : "memory"); return ret;} ...
-
-asm volatile("syscall" : "=a"(ret): "D"(num), "S"(pointer), "d"(a), "c"(b), "r8"(c), "r9"(d) : "memory");//i think this is right
+register uint64_t r10 asm("r10") = (uint64_t)
+register uint64_t r8 asm("r8") = (uint64_t)
+register uint64_t r9 asm("r9") = (uint64_t)
+asm volatile("syscall" : "=a"(ret): "D"(num), "S"(pointer), "d"(a), "r"(b), "r8"(c), "r9"(d) : "memory");//i think this is right
 */
 
 
@@ -363,22 +365,27 @@ int syscall18(uint64_t num, void* pointer) {//sys_tcb_set
 //we only use mode_t and other posix types at the userspace sysdep layer. we replace them with their respective standard types here
 int syscall19(uint64_t num, char* path, int flags, uint32_t mode, int* fd) {//open
     int ret = fd_open(path, flags, mode);//i should probably return an errno instead of the fd
+    kprintf("syscall19: ret=%d fd_ptr=%p\n", ret, fd);
     if (ret == -1) {return EINVAL;}//fd_open should probably return its errno via a reference in its arg but since we don't we use -1 to indicate the error since it returns the int fd as well
     else {*fd = ret; return 0;}
 }
 int syscall20(uint64_t num, int fd, void *buf, size_t count, int64_t *bytes_read) {//read
+    if (fd == 0) {*bytes_read = 0; return ENOSYS;}
     vfs_file_t* file = vfs_int_fd_to_vfs_file(fd);
     *bytes_read = fd_pread(fd, buf, count, file->position);//we implicitly cast from size_t to int. hopefully there's no issue with this
     return 0;
 }
 
 int syscall21(uint64_t num, int fd, const void *buf, size_t count, int64_t *bytes_written) {//write
+    if (fd == 1) {*bytes_written = count; kprintf("stdout: %s", buf); return 0;}
+    if (fd == 2) {*bytes_written = count; kprintf("stderr: %s", buf); return 0;}
     vfs_file_t* file = vfs_int_fd_to_vfs_file(fd);
     *bytes_written = fd_pwrite(fd, buf, count, file->position);
     return 0;
 }
 
 int syscall22(uint64_t num, int fd, int64_t offset, int whence, off_t *new_offset) {//seek
+    if (fd < 3) return ESPIPE;
     vfs_file_t* file = vfs_int_fd_to_vfs_file(fd);
     switch (whence) {
         case SEEK_SET:
@@ -419,7 +426,7 @@ int syscall_log(char* fmt, ...) {//15
 
     va_copy(args_struct.args, args);
 
-    asm volatile ("syscall" : "=a"(ret) : "D"(num), "S"(&args_struct) : "memory");
+    asm volatile ("syscall" : "=a"(ret) : "D"(num), "S"(&args_struct) : "rcx", "r11", "memory");
     return ret;
 }
 
@@ -431,14 +438,14 @@ int syscall_test() {
 int syscall_yield() {//6
     int ret;
     uint64_t num = 6;
-    asm volatile("syscall" : "=a"(ret): "D"(num) : "memory");
+    asm volatile("syscall" : "=a"(ret): "D"(num) : "rcx", "r11", "memory");
     return ret;
 }
 
 int syscall_user_thread_exit() {//9
     int ret;
     uint64_t num = 9;
-    asm volatile("syscall" : "=a"(ret): "D"(num) : "memory");
+    asm volatile("syscall" : "=a"(ret): "D"(num) : "rcx", "r11", "memory");
     return ret;
 }
 
@@ -448,13 +455,13 @@ int sys_futex_wait(int *pointer, int expected, const struct timespec *time) {//1
     //we ignore time arg for now
     int ret;
     uint64_t num = 11;
-    asm volatile("syscall" : "=a"(ret): "D"(num), "S"(pointer), "d"(expected): "memory");
+    asm volatile("syscall" : "=a"(ret): "D"(num), "S"(pointer), "d"(expected): "rcx", "r11", "memory");
     return ret;
 }
 int sys_futex_wake(int *pointer) {//12
     int ret;
     uint64_t num = 12;
-    asm volatile ("syscall" : "=a"(ret) : "D"(num), "S"(pointer) : "memory");
+    asm volatile ("syscall" : "=a"(ret) : "D"(num), "S"(pointer) : "rcx", "r11", "memory");
     return ret;
 }
 
@@ -466,14 +473,14 @@ int sys_anon_allocate(size_t size, void **pointer) {//13
 
     sys_libc_log("sys_anon_allocate called\n");
 
-    asm volatile("syscall" : "=a"(ret): "D"(num), "S"(size), "d"(pointer): "memory");
+    asm volatile("syscall" : "=a"(ret): "D"(num), "S"(size), "d"(pointer): "rcx", "r11", "memory");
     return ret;
 }
 int sys_anon_free(void *pointer, size_t size) {//14
     //i think we can disregard size for now
     int ret;
     uint64_t num = 14;
-    asm volatile ("syscall" : "=a"(ret) : "D"(num), "S"(pointer) : "memory");
+    asm volatile ("syscall" : "=a"(ret) : "D"(num), "S"(pointer) : "rcx", "r11", "memory");
     return ret;
 }
 
@@ -574,7 +581,7 @@ int sys_vm_map(void *hint, size_t size, int prot, int flags, int fd, int64_t off
             mmap_args.flag = MAP_PRIVATE;
         }
         //it should be fine passing the struct that's on the stack since the branch hasn't exited yet
-        asm volatile("syscall" : "=a"(map_page_ret): "D"(num), "S"(&mmap_args): "memory");
+        asm volatile("syscall" : "=a"(map_page_ret): "D"(num), "S"(&mmap_args): "rcx", "r11", "memory");
         // assert(mmap_args.error == 0);
         //because we can't have printf here i guess
         if (mmap_args.error != 0) {
@@ -594,7 +601,7 @@ int sys_vm_map(void *hint, size_t size, int prot, int flags, int fd, int64_t off
         else if ((int) (flags & (0xF << (4 * 0))) == (int) MAP_PRIVATE) {
             mmap_args.flag = MAP_PRIVATE;
         }
-        asm volatile("syscall" : "=a"(map_page_ret): "D"(num), "S"(&mmap_args): "memory");
+        asm volatile("syscall" : "=a"(map_page_ret): "D"(num), "S"(&mmap_args): "rcx", "r11", "memory");
         // assert(mmap_args.error == 0);
         if (mmap_args.error != 0) {
             return mmap_args.error;
@@ -629,7 +636,7 @@ int sys_vm_map(void *hint, size_t size, int prot, int flags, int fd, int64_t off
 int sys_vm_unmap(void *pointer, size_t size) {//8
     int ret;
     uint64_t num = 8;
-    asm volatile("syscall" : "=a"(ret): "D"(num), "S"(pointer), "d"(size): "memory");
+    asm volatile("syscall" : "=a"(ret): "D"(num), "S"(pointer), "d"(size): "rcx", "r11", "memory");
     return ret;
 }
 
@@ -646,7 +653,7 @@ int sys_tcb_set(void *pointer) {//18
     int ret;
     uint64_t num = 18;
     syscall_log("sys_tcb_set called\n");
-    asm volatile("syscall" : "=a"(ret): "D"(num), "S"(pointer): "memory");
+    asm volatile("syscall" : "=a"(ret): "D"(num), "S"(pointer): "rcx", "r11", "memory");
     return ret;
 }
 
@@ -656,8 +663,9 @@ int sys_open(const char *pathname, int flags, mode_t mode, int *fd) {
     int ret;
     uint64_t num = 19;
     syscall_log("sys_open called\n");
+    register uint64_t r10 asm("r10") = (uint64_t) mode;
     register uint64_t r8 asm("r8") = (uint64_t) fd;
-    asm volatile("syscall" : "=a"(ret): "D"(num), "S"(pathname), "d"(flags), "c"(mode), "r"(r8) : "memory");//i think this is right
+    asm volatile("syscall" : "=a"(ret): "D"(num), "S"(pathname), "d"(flags), "r"(r10), "r"(r8) : "rcx", "r11", "memory");//i think this is right
 
     /*
     register uint64_t r8 asm("r8") = fd;
@@ -670,8 +678,9 @@ int sys_open(const char *pathname, int flags, mode_t mode, int *fd) {
 int sys_read(int fd, void *buf, size_t count, ssize_t *bytes_read) {
     int ret;
     uint64_t num = 20;
+    register uint64_t r10 asm("r10") = (uint64_t) count;
     register uint64_t r8 asm("r8") = (uint64_t) bytes_read;
-    asm volatile("syscall" : "=a"(ret): "D"(num), "S"(fd), "d"(buf), "c"(count), "r"(r8) : "memory");//i think this is right
+    asm volatile("syscall" : "=a"(ret): "D"(num), "S"(fd), "d"(buf), "r"(r10), "r"(r8) : "rcx", "r11", "memory");//i think this is right
     return ret;
 }
 
@@ -679,23 +688,25 @@ int sys_write(int fd, const void *buf, size_t count, ssize_t *bytes_written) {
     int ret;
     uint64_t num = 21;
     // syscall_log((char*) buf);
+    register uint64_t r10 asm("r10") = (uint64_t) count;
     register uint64_t r8 asm("r8") = (uint64_t) bytes_written;
-    asm volatile("syscall" : "=a"(ret): "D"(num), "S"(fd), "d"(buf), "c"(count), "r"(r8) : "memory");//i think this is right
+    asm volatile("syscall" : "=a"(ret): "D"(num), "S"(fd), "d"(buf), "r"(r10), "r"(r8) : "rcx", "r11", "memory");//i think this is right
     return ret;
 }
 
 int sys_seek(int fd, off_t offset, int whence, off_t *new_offset) {
     int ret;
     uint64_t num = 22;
+    register uint64_t r10 asm("r10") = (uint64_t) whence;
     register uint64_t r8 asm("r8") = (uint64_t) new_offset;
-    asm volatile("syscall" : "=a"(ret): "D"(num), "S"(fd), "d"(offset), "c"(whence), "r"(r8) : "memory");//i think this is right
+    asm volatile("syscall" : "=a"(ret): "D"(num), "S"(fd), "d"(offset), "r"(r10), "r"(r8) : "rcx", "r11", "memory");//i think this is right
     return ret;
 }
 
 int sys_close(int fd) {
     int ret;
     uint64_t num = 23;
-    asm volatile("syscall" : "=a"(ret): "D"(num), "S"(fd) : "memory");
+    asm volatile("syscall" : "=a"(ret): "D"(num), "S"(fd) : "rcx", "r11", "memory");
     return ret;
 }
 
@@ -717,7 +728,7 @@ void sys_libc_log(const char *message) {
 int get_current_thread_syscall(thread_context** thread) {//16
     int ret;
     uint64_t num = 16;
-    asm volatile("syscall" : "=a"(ret): "D"(num), "S"(thread): "memory");
+    asm volatile("syscall" : "=a"(ret): "D"(num), "S"(thread): "rcx", "r11", "memory");
     return ret;
 }
 

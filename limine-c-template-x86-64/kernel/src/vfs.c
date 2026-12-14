@@ -419,12 +419,13 @@ int vfs_fdopen(char* path, int flags, uint32_t mode) {
         int len = npf_snprintf(buf, 64, "%d", htlen);
 
 
-        if (oa_hash_get_entry(ht, buf, len) == NULL) {
-            oa_hash_set(ht, buf, len, fd);
-            return htlen;
-        }
+        // if (oa_hash_get_entry(ht, buf, len) == NULL) {
+        //     oa_hash_set(ht, buf, len, fd);
+        //     return htlen;
+        // }
+        if (0);
         else {
-            for (int i = 0; i < ht->capacity; i++) {
+            for (int i = 3; i < ht->capacity; i++) {
                 memset(buf, 0, 64);//figure out if snprintf will clear the entire buffer since we entered 64
                 len = npf_snprintf(buf, 64, "%d", i);
                 if (oa_hash_get(ht, buf, len) == NULL) {
