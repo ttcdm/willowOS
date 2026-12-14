@@ -31,10 +31,14 @@ System requirements: whatever `Limine`, `mlibc`, and `uACPI` requires.<br>
 **Things that still need to be fixed** - Rework the bitmap for each memmap for pmm so it's a proper bitmap. Implement the rest of the VFS functions. Better mutex support? It currently only uses spinlocks and i don't exactly remember the distinctions between the two. Still need to fix timed thread sleeping, but thread blocking sorta suffices sometimes i think. Add return values to a lot of the kernel functions for error checking and stuff. Fix tmpfs.<br>
 
 ### To run,<br>
-```
+```bash
 git clone --recursive https://github.com/ttcdm/willowOS.git
 cd limine-c-template-x86-64
 make run
+```
+If the compiler errors out because of the non-native target, try this instead,
+```bash
+make run CC=x86_64-elf-gcc LD=x86_64-elf-ld
 ```
 <br>
 <del>./g-debug.sh to start up gdb debug after running make run-debug</del><br>
@@ -45,6 +49,7 @@ https://github.com/mintsuki/flanterm<br>
 https://github.com/charlesnicholson/nanoprintf<br>
 https://github.com/uACPI/uACPI<br>
 https://github.com/managarm/mlibc<br>
+https://github.com/lcsmuller/oa-hash<br>
 
 ### Bootloader development is paused for now as Limine is now used as the bootloader
 
