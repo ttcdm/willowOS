@@ -1,7 +1,7 @@
 extern test_a
 extern syscall_switcher
 extern syscall_user_thread_exit
-extern get_current_thread
+extern running_thread
 
 ;ALWAYS REMEMBER TO ADD TO THIS LIST
 extern syscall0
@@ -92,7 +92,7 @@ jump_to_user:
 syscall_handler:
     cli
 
-    call get_current_thread
+    mov rax, [running_thread]
     ;HERE hardcoding values of indexing into the thread context struct
     ; mov rsp, qword [rax + 0x48];save user rsp
     mov [rax + 0x48], qword rsp
@@ -121,7 +121,7 @@ syscall_handler:
     mov  cr2, rax
     ; rax can be used just fine now
 
-    call get_current_thread
+    mov rax, [running_thread]
     ;HERE hardcoding values of indexing into the thread context struct
     mov rax, qword [rax + 0x40];kernel rsp
 
@@ -129,28 +129,18 @@ syscall_handler:
 
     ;we save USER rsp here in rax because of xchg
     push rax
-
-    push rbx
-    push rbp
-    push r12
-    push r13
-    push r14
-    push r15
-
+    push qword 0; for alignment
     push r11
     push rcx
-
-    ;we do NOT push rax again
+    push rbp
     push rbx
-    push rcx
     push rdx
     push rsi
     push rdi
-    push rbp
     push r8
     push r9
     push r10
-    push r11
+
     push r12
     push r13
     push r14
@@ -172,29 +162,23 @@ syscall_handler:
     pop r14
     pop r13
     pop r12
-    pop r11
     pop r10
     pop r9
     pop r8
-    pop rbp
     pop rdi
     pop rsi
     pop rdx
-    pop rcx
     pop rbx
     ;we do NOT pop rax because rax is currently storing our ret
 
+    pop rbp
     pop rcx
     pop r11
 
-    pop r15
-    pop r14
-    pop r13
-    pop r12
-    pop rbp
-    pop rbx
+    add rsp, 8
 
     ;restore rsp via the first pushed rax
     pop rsp
+
 
     o64 sysret
